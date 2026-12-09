@@ -1,0 +1,6 @@
+● Ran 2 commands
+Error: RESOURCE_EXHAUSTED: quota exceeded for Gemini 4 Neon. Try again at 21:19.
+────────────────────────────────
+> Auto mode: edits & safe commands auto-approved (shift+tab to cycle)
+────────────────────────────────
+? for shortcuts                       auto · Gemini 4 Neon · high

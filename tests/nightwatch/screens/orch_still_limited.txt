@@ -1,0 +1,13 @@
+⏺ Running the gate on wt3 before I merge.
+  ⎿  You've hit your session limit · resets 5:40pm (Europe/Zagreb)
+
+❯ You stopped on a usage limit or a dropped connection, and it has cleared. Continue as the
+  orchestrator: check every panel, merge finished branches after the gate, give out the next
+  job in the chain and re-arm the monitors. Do not start over.
+  ⎿  You've hit your session limit · resets 5:40pm (Europe/Zagreb)
+
+────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────
+  [Opus 5.5] ctx 37% · 5h 100% · 7d 28%
+  ⏵⏵ auto mode on (shift+tab to cycle)

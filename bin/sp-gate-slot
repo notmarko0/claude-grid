@@ -1,0 +1,30 @@
+#!/bin/bash
+# sp-gate-slot <naredba...>
+# Pokreni tešku naredbu (tsc, testovi, build) u jednom od SP_SLOTS zajedničkih mjesta
+# (zadano 3), da 12 panela odjednom nikad ne vrti više od 3 takve naredbe i ne zaguši računalo.
+# Čeka slobodno mjesto; izlazni kod je kod naredbe.
+#   primjer:  sp-gate-slot npx tsc --noEmit
+SLOTS=${SP_SLOTS:-3}
+DIR="${TMPDIR:-/tmp}"; DIR="${DIR%/}"
+[ "$#" -gt 0 ] || { echo "upotreba: sp-gate-slot <naredba...>" >&2; exit 2; }
+if command -v flock >/dev/null 2>&1; then          # Linux / WSL
+  while true; do
+    for i in $(seq 1 "$SLOTS"); do
+      exec 9>"$DIR/claudegrid-gate-slot-$i.lock"
+      if flock -n 9; then "$@"; rc=$?; exec 9>&-; exit "$rc"; fi
+      exec 9>&-
+    done
+    sleep 3
+  done
+elif command -v lockf >/dev/null 2>&1; then        # Mac
+  while true; do
+    for i in $(seq 1 "$SLOTS"); do
+      lockf -s -t 0 "$DIR/claudegrid-gate-slot-$i.lock" "$@"
+      rc=$?
+      [ "$rc" -ne 75 ] && exit "$rc"                # 75 = mjesto zauzeto, probaj iduće
+    done
+    sleep 3
+  done
+else
+  exec "$@"                                         # nema alata za zaključavanje: samo pokreni
+fi

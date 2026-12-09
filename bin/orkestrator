@@ -1,0 +1,42 @@
+#!/bin/bash
+# orkestrator [MAPA] — glavna sesija u tmuxu: planira, dijeli posao panelima i spaja
+# gotove grane u main. Sama ne piše kod (pre-commit hook iz sp-setup brani commit na main).
+#
+#   orkestrator ~/projekti/moj-repo   prvi put: nova tmux sesija "orkestrator" u toj mapi
+#   orkestrator                       sesija postoji -> spoji se na nju (ništa se ne resetira)
+#   orkestrator -d [MAPA]             samo napravi sesiju, ne spajaj se (za skripte i test)
+#
+# Mapa: argument, pa ORCH_DIR iz ~/.config/claudegrid/config, pa trenutna mapa.
+# Zašto u tmuxu: kad Claude stane na limitu, nightwatch može gurnuti samo tmux panel.
+# Novi posao u postojećoj sesiji: /clear. Pravila rada: PRINCIPI.md u repou claude-grid.
+# Nightwatch se pali sam (ako već ne radi) i radi dok postoji orkestrator ili panel u stolu.
+
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+[ -f "$HOME/.config/claudegrid/config" ] && . "$HOME/.config/claudegrid/config"
+SES="${ORCH_SESSION:-orkestrator}"
+ATTACH=1; [ "${1:-}" = "-d" ] && { ATTACH=0; shift; }
+
+[ "${CG_NO_NIGHTWATCH:-0}" = 1 ] || pgrep -f sp-nightwatch.sh >/dev/null 2>&1 || nohup "$HOME/.local/bin/sp-nightwatch.sh" >/dev/null 2>&1 &
+
+if tmux has-session -t "=$SES" 2>/dev/null; then
+	tmux set-option -t "$SES" mouse on >/dev/null 2>&1
+	[ "$ATTACH" = 1 ] || exit 0
+	[ -n "${TMUX:-}" ] && exec tmux switch-client -t "$SES"
+	exec tmux attach -t "$SES"
+fi
+
+DIR="${1:-${ORCH_DIR:-$PWD}}"
+DIR="${DIR/#\~/$HOME}"
+[ -d "$DIR" ] || { echo "Mapa ne postoji: $DIR" >&2; exit 1; }
+DIR="$(cd "$DIR" && pwd -P)"
+CLAUDE="${CLAUDE_BIN:-$(command -v claude 2>/dev/null || echo "$HOME/.local/bin/claude")}"
+SHELL_BIN="${SHELL:-/bin/bash}"
+
+tmux new-session -d -s "$SES" -c "$DIR" "\"$CLAUDE\"${CLAUDE_GRID_FLAGS:+ $CLAUDE_GRID_FLAGS}; exec \"$SHELL_BIN\" -l" || exit 1
+tmux set-option -t "$SES" mouse on >/dev/null 2>&1
+tmux set-option -t "$SES" @orch_dir "$DIR"      # relayout, solo i nightwatch po ovome prepoznaju orkestratora
+tmux set-option -t "$SES" @grid_dir "$DIR"      # prefix+n u ovoj sesiji otvara panel u istom projektu
+pool=$("$HOME/.local/bin/sp-poolof" "$DIR" 2>/dev/null) && tmux set-option -t "$SES" @grid_pool "$pool"
+[ "$ATTACH" = 1 ] || exit 0
+[ -n "${TMUX:-}" ] && exec tmux switch-client -t "$SES"
+exec tmux attach -t "$SES"

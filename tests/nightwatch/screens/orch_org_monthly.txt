@@ -1,0 +1,11 @@
+❯ Check every panel and report.
+⏺ Bash(tmux capture-pane -p -t %41 | tail -5)
+  ⎿  wt3: gate passed
+  ⎿  You've hit your org's monthly usage limit
+     /extra-usage to finish what you're working on.
+
+────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────
+  [Opus 5.5] ctx 36% · 5h 8% · 7d 27%
+  ⏵⏵ auto mode on (shift+tab to cycle)

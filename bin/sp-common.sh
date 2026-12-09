@@ -114,3 +114,97 @@ sp_regen_mirror() {                                                       # <lab
   done < <(sp_worktrees "$1")
   return 0
 }
+
+# --- disk: klonirane biblioteke, pospremanje stola, gornja granica stolova ---
+# Sve je uključeno samo ako pool marker (~/.config/claudegrid/pools/<label>) ima ključ:
+#   max=6                      najviše stolova; prazan scratch stol iznad toga sp-release makne
+#   tidy=ios android           mape (relativno u stolu) koje sp-release obriše AKO ih git ignorira
+#   artifacts=e2e/.artifacts   snimke testova: sp-release ih premjesti u staging
+#   staging=~/.cache/x         red za slanje; arhiva=host:/putanja (rsync preko ssh), arhiva_rez=rezerva
+SP_ARHIVA_LOG="$SP_CFG_DIR/sp-arhiva.log"
+
+# node_modules iz glavnog repoa → stol kao kopija koja ne troši mjesto (Mac: APFS klon cp -c;
+# Linux: --reflink=always, radi na btrfs/xfs; na ext4 se preskoči pa vrijedi obični npm install).
+# Samo kad je package-lock isti i glavni node_modules svjež. Nikad ne ruši sp-claim. Ništa na stdout.
+sp_clone_deps() {                                                         # <root> <wt>
+  local root="$1" wt="$2" src="$1/node_modules" tmp
+  [ -f "$src/.package-lock.json" ] && [ -f "$root/package-lock.json" ] || return 0
+  cmp -s "$root/package-lock.json" "$wt/package-lock.json" || return 0
+  [ "$src/.package-lock.json" -nt "$root/package-lock.json" ] || return 0
+  if [ -f "$wt/node_modules/.sp-klon" ] && cmp -s "$src/.package-lock.json" "$wt/node_modules/.package-lock.json"; then
+    return 0                                                              # već klon istog stanja
+  fi
+  tmp="$wt/.node_modules.klon.$$"
+  rm -rf "$tmp"
+  if [ "$(uname)" = Darwin ]; then cp -cR "$src" "$tmp" 2>/dev/null || { rm -rf "$tmp"; return 0; }
+  else cp -R --reflink=always "$src" "$tmp" 2>/dev/null || { rm -rf "$tmp"; return 0; }; fi
+  rm -rf "$tmp/.cache"
+  date -u +%Y-%m-%dT%H:%M:%SZ >"$tmp/.sp-klon"
+  if [ -e "$wt/node_modules" ]; then
+    mv "$wt/node_modules" "$wt/.node_modules.staro.$$" && ( rm -rf "$wt/.node_modules.staro.$$" & )
+  fi
+  mv "$tmp" "$wt/node_modules"
+  return 0
+}
+
+# Pošalji sve što čeka u staging na arhivu. U pozadini; uspjeh → lokalno obrisano;
+# neuspjeh → ostaje i šalje se idući put.
+sp_ship_pending() {                                                       # <label>
+  local arhiva staging; arhiva=$(sp_pool_get "$1" arhiva); staging=$(sp_pool_get "$1" staging)
+  staging="${staging/#\~/$HOME}"
+  [ -n "$arhiva" ] && [ -n "$staging" ] && [ -d "$staging" ] || return 0
+  [ -n "$(ls -A "$staging" 2>/dev/null)" ] || return 0
+  command -v rsync >/dev/null 2>&1 || return 0
+  nohup bash -c '
+    s="$1"; a="$2"; log="$3"
+    mkdir "$s/.salje" 2>/dev/null || exit 0                       # već šalje druga instanca
+    trap "rmdir \"$s/.salje\" 2>/dev/null" EXIT
+    for d in "$s"/*/; do
+      d="${d%/}"; [ -d "$d" ] || continue
+      if rsync -a -e "ssh -o ConnectTimeout=5" "$d" "$a/" >>"$log" 2>&1 || { [ -n "$4" ] && rsync -a "$d" "$4/" >>"$log" 2>&1; }; then
+        rm -rf "$d"; echo "$(date "+%F %T") poslano: $(basename "$d") -> $a" >>"$log"
+      else
+        echo "$(date "+%F %T") NIJE poslano (ostaje lokalno): $(basename "$d")" >>"$log"
+      fi
+    done
+  ' _ "$staging" "$arhiva" "$SP_ARHIVA_LOG" "$(sp_pool_get "$1" arhiva_rez)" >/dev/null 2>&1 &
+  return 0
+}
+
+# Očisti stol od onoga što se samo ponovno napravi. Briše samo mape koje git ignorira. Ništa na stdout.
+sp_tidy_desk() {                                                          # <label> <wt>
+  local label="$1" wt="$2" p staging art name dd ws
+  for p in $(sp_pool_get "$label" tidy); do
+    case "$p" in /*|*..*) continue ;; esac                               # samo unutar stola
+    [ -d "$wt/$p" ] && git -C "$wt" check-ignore -q "$wt/$p/" 2>/dev/null && rm -rf "${wt:?}/$p"
+  done
+  staging=$(sp_pool_get "$label" staging); staging="${staging/#\~/$HOME}"
+  art=$(sp_pool_get "$label" artifacts)
+  if [ -n "$staging" ] && [ -n "$art" ] && [ -d "$wt/$art" ] && [ -n "$(ls -A "$wt/$art" 2>/dev/null)" ]; then
+    name="$(basename "$wt")-$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$staging" && mv "$wt/$art" "$staging/$name" && mkdir -p "$wt/$art"
+  fi
+  # Mac: Xcode build cache tog stola
+  if [ "$(uname)" = Darwin ]; then
+    for dd in "$HOME/Library/Developer/Xcode/DerivedData"/*; do
+      [ -f "$dd/info.plist" ] || continue
+      ws=$(plutil -extract WorkspacePath raw "$dd/info.plist" 2>/dev/null) || continue
+      case "$ws" in "$wt"/*) rm -rf "$dd" ;; esac
+    done
+  fi
+  return 0
+}
+
+# Stol iznad gornje granice (pool ključ max=N) makni ako je scratch, čist i bez rada izvan integ grane.
+sp_prune_desk() {                                                         # <label> <N> <wt> -> 0 maknut
+  local label="$1" n="$2" wt="$3" max root
+  max=$(sp_pool_get "$label" max); [ -n "$max" ] || return 1
+  [ "$n" -gt "$max" ] 2>/dev/null || return 1
+  [ "$(sp_wt_branch "$wt")" = "scratch/wt$n" ] || return 1
+  sp_wt_clean "$wt" || return 1
+  [ "$(sp_wt_ahead "$wt" "$(sp_integ_ref "$label")")" = 0 ] || return 1
+  root=$(sp_pool_get "$label" repo)
+  git -C "$root" worktree remove --force "$wt" >/dev/null 2>&1 || return 1
+  git -C "$root" branch -D "scratch/wt$n" >/dev/null 2>&1 || true
+  return 0
+}

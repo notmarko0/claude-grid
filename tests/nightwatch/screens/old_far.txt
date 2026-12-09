@@ -1,0 +1,24 @@
+  ⎿  You've hit your session limit · resets 5:40pm (Europe/Zagreb)
+⏺ later output line 1 after the limit had passed
+⏺ later output line 2 after the limit had passed
+⏺ later output line 3 after the limit had passed
+⏺ later output line 4 after the limit had passed
+⏺ later output line 5 after the limit had passed
+⏺ later output line 6 after the limit had passed
+⏺ later output line 7 after the limit had passed
+⏺ later output line 8 after the limit had passed
+⏺ later output line 9 after the limit had passed
+⏺ later output line 10 after the limit had passed
+⏺ later output line 11 after the limit had passed
+⏺ later output line 12 after the limit had passed
+⏺ later output line 13 after the limit had passed
+⏺ later output line 14 after the limit had passed
+⏺ later output line 15 after the limit had passed
+⏺ later output line 16 after the limit had passed
+⏺ later output line 17 after the limit had passed
+⏺ later output line 18 after the limit had passed
+
+╭──────────────────────────────────────────╮
+│ ❯                                        │
+╰──────────────────────────────────────────╯
+  ? for shortcuts

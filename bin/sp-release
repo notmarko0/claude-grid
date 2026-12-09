@@ -38,6 +38,14 @@ case "$cur" in
     else git -C "$wt" branch -D "$cur" >/dev/null 2>&1 || true; fi
   ;;
 esac
+# počisti build ostatke, snimke testova u red za arhivu, pošalji u pozadini (vidi sp-common.sh)
+sp_tidy_desk "$LABEL" "$wt" >/dev/null 2>&1 || true
+sp_ship_pending "$LABEL" || true
 sp_unlock "$LABEL" "$n"
+if [ "$clean" = 1 ] && sp_prune_desk "$LABEL" "$n" "$wt"; then
+  sp_regen_mirror "$LABEL"
+  echo "Oslobođen i maknut wt$n (iznad gornje granice stolova; sp-claim ga ponovno napravi kad zatreba)."
+  exit 0
+fi
 sp_regen_mirror "$LABEL"
 echo "Oslobođen wt$n (grana natrag scratch/wt$n)."

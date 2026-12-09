@@ -1,0 +1,29 @@
+#!/bin/bash
+# sp-tidy [--dry-run] [--label=NAME]
+# Pospremi SLOBODNE stolove (zaključane ne dira): biblioteke kao klon, build ostaci van (tidy=),
+# snimke testova u red za arhivu, stolovi iznad gornje granice (max=) maknuti ako su prazni.
+# Što se pospremi određuju ključevi u pool markeru (max, tidy, artifacts, staging, arhiva), vidi sp-common.sh.
+set -uo pipefail
+. "$HOME/.local/bin/sp-common.sh"
+
+DRY=0; LABEL=""
+for a in "$@"; do case "$a" in --dry-run) DRY=1 ;; --label=*) LABEL="${a#--label=}" ;; esac; done
+[ -z "$LABEL" ] && { LABEL=$(sp_label_for "$PWD" 2>/dev/null || true); }
+[ -z "$LABEL" ] && { echo "Nema poola (daj --label=NAME ili uđi u repo)." >&2; exit 1; }
+
+sp_reap_stale "$LABEL"
+root=$(sp_pool_get "$LABEL" repo)
+while IFS=$'\t' read -r n p; do
+  if sp_is_locked "$LABEL" "$n"; then echo "wt$n: zauzet, preskačem"; continue; fi
+  br=$(sp_wt_branch "$p")
+  if [ "$DRY" = 1 ]; then
+    echo "wt$n ($br): bi se pospremio$( [ -n "$(sp_pool_get "$LABEL" max)" ] && [ "$n" -gt "$(sp_pool_get "$LABEL" max)" ] && echo ', iznad granice (maknut ako je prazan scratch)')"
+    continue
+  fi
+  sp_tidy_desk "$LABEL" "$p" >/dev/null 2>&1
+  if sp_prune_desk "$LABEL" "$n" "$p"; then echo "wt$n: maknut (iznad granice, prazan)"; continue; fi
+  sp_clone_deps "$root" "$p" >/dev/null 2>&1
+  echo "wt$n ($br): pospremljen$( [ -f "$p/node_modules/.sp-klon" ] && echo ', biblioteke = klon')"
+done < <(sp_worktrees "$LABEL")
+[ "$DRY" = 1 ] || { sp_ship_pending "$LABEL"; sp_regen_mirror "$LABEL"; }
+exit 0

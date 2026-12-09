@@ -12,14 +12,19 @@ fi
 
 # Composer emptiness. The prompt marker is U+276F, padding is U+00A0 (NBSP);
 # tr is byte-oriented and mangles both, so the test is done in Python.
-line=$(tmux capture-pane -p -t "$pane" | grep -E '^[[:space:]]*[│|]?[[:space:]]*❯' | tail -1 || true)
+# i Codex (U+203A) i agy (ASCII >) paneli
+line=$(tmux capture-pane -p -t "$pane" | grep -E '^[[:space:]]*[│|]?[[:space:]]*(❯|›|>)' | tail -1 || true)
 if [ -n "$line" ]; then
   empty=$(python3 -c '
 import sys
 s = sys.stdin.read()
 i = s.find("❯")
+if i < 0: i = s.find("›")
+if i < 0: i = s.find(">")
 rest = s[i+1:] if i >= 0 else s
 rest = "".join(c for c in rest if not c.isspace() and c not in "│|╭╮╰╯─█▌")
+# sivi tekst praznog Codex/agy composera
+if rest.startswith(("AskCodextodoanything", "Askafollow-upquestion", "Automode:", "Accept-editsmode:", "Planmode:", "Defaultmode:")): rest = ""
 print("yes" if not rest else "no")' <<<"$line")
   if [ "$empty" = "no" ]; then
     echo "WARN: $pane composer not empty (may be a rendered suggestion, not real input):" >&2

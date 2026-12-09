@@ -60,7 +60,7 @@ Nakon toga u **svim ostalim** aktivnim stolovima napravi `git merge main`.
    Hook blokira commit na `main`, a konfliktan merge na `main` je commit.
    `--no-verify` nije rješenje.
 3. **Drift je skuplji od paralelizma.** Što grana dulje ne povuče `main`, to je merge gori.
-4. **Paralelno se odlučuje po fajlovima, ne po temama.** Dva „nepovezana" featurea koja
+4. **Paralelno se odlučuje po fajlovima, ne po temama.** Dva "nepovezana" featurea koja
    oba diraju isti veliki fajl idu **jedan za drugim**.
 
 ### Provjera prije paralelnog rada (30 s)
@@ -71,17 +71,34 @@ for b in $(git branch --list 'feat/*' --format='%(refname:short)'); do
 done | sort | uniq -d        # fajlovi koje dira više od jedne grane → ne paralelno
 ```
 
-## Planiranje s Claudeom (preporučeno)
+## Planiranje s Claudeom: orkestrator
 
-Otvori **običnu** `claude` sesiju u glavnom repou (ne panel grida, jer bi panel potrošio stol)
-i reci: *„planiram A, B i C, složi mi grid-plan"*. Traži od njega:
+Otvori glavnu sesiju u glavnom repou: `orkestrator ~/projekti/app` (ne panel grida, jer bi
+panel potrošio stol). Reci joj: *"planiram A, B i C, složi mi plan grida"*. Traži od nje:
 1. koliko panela i koju naredbu (`claude-grid-tmux.sh 2`);
 2. po panelu: slug za `sp-name`, **koje fajlove posjeduje**, koje ne smije dirati,
    i gotov tekst za paste u taj panel;
 3. redoslijed landanja i kad koji panel mora `git merge main`;
 4. što **ne** ide paralelno i zašto, s imenima fajlova koji se sijeku.
 
-Ta ista sesija radi završni `merge --ff-only` i `push`.
+Ta ista sesija radi završni `merge --ff-only` i `push`. Novi posao u njoj: `/clear`.
+Detaljno: [PRINCIPI.md](../PRINCIPI.md).
+
+## Disk: pospremanje stolova (opcija)
+
+Svaki stol je puna kopija projekta, a `node_modules` i build mape brzo pojedu disk.
+`sp-claim` sam klonira `node_modules` iz glavnog repoa kad je `package-lock.json` isti
+(na Macu i na btrfs/xfs bez trošenja mjesta; na ext4 se preskoči, pa vrijedi `npm install`).
+Ostalo uključiš ključevima u pool markeru `~/.config/claudegrid/pools/<repo>`:
+
+```
+max=6                      najviše stolova; prazan scratch stol iznad toga sp-release makne
+tidy=ios android           mape koje sp-release obriše (samo ako ih git ignorira)
+artifacts=e2e/.artifacts   snimke testova: sp-release ih premjesti u staging
+staging=~/.cache/app-izlaz red za slanje
+arhiva=server:/backup/app  kamo se staging šalje (rsync preko ssh, u pozadini)
+```
+`sp-tidy` (ili `sp-tidy --dry-run`) isto napravi za sve slobodne stolove odjednom.
 
 ## Pregled
 
@@ -94,12 +111,12 @@ sp-release --force   # oslobodi i nemergeano (GUBIŠ taj rad)
 
 ## Poznate zamke
 
-- **„slobodan" u `sp-status` ≠ dostupan za `sp-claim`.** `sp-claim` traži stol bez locka,
+- **"slobodan" u `sp-status` nije dostupan za `sp-claim`.** `sp-claim` traži stol bez locka,
   na grani `scratch/*`, čist i bez nemergeanih commitova. Stol na `feat/*` grani ne dolazi u obzir.
 - **`sp-release` ne prima ime stola.** Uvijek radi na stolu u kojem stojiš (`$PWD`).
   Zato prvo `cd` u stol, pa `sp-release`.
-- **`sp-release` može reći „oslobođen", a grana ipak ostane** ako je ispred svog upstreama.
+- **`sp-release` može reći "oslobođen", a grana ipak ostane** ako je ispred svog upstreama.
   Provjeri s `git branch --list 'feat/*'`.
-- **Lock je vezan na tmux panel.** Dok panel živi, stol je zauzet. Ako pool „nestaje":
+- **Lock je vezan na tmux panel.** Dok panel živi, stol je zauzet. Ako pool "nestaje":
   `ls ~/.config/claudegrid/locks/<repo>/`.
 - **Transkripti su po mapi:** `claude --resume` u stolu vidi samo razgovore iz tog stola.

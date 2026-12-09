@@ -1,0 +1,20 @@
+⏺ Merging wt3 after the gate.
+  ⎿  You've hit your session limit · resets 5:40pm (Europe/Zagreb)
+     /upgrade to increase your usage limit.
+
+  ⎿  ☒ Check panels
+     ☒ Run gate on wt3
+     ☐ Merge wt3
+     ☐ Hand out job 4
+     ☐ Hand out job 5
+     ☐ Re-arm monitors
+     ☐ Update Notion
+     ☐ Release wt5
+     ☐ Release wt6
+     ☐ Report to the user
+
+────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────
+  [Opus 5.5] ctx 61% · 5h 100% · 7d 40%
+  ⏵⏵ auto mode on (shift+tab to cycle)

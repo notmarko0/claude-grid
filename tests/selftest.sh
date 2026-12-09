@@ -83,6 +83,27 @@ PW=$(tmux display-message -t cgp -p '#{window_id}')
 t "pool grid: novi panel sam uđe u svoj stol (sp-claim)" bash -c "tmux list-panes -t '$PW' -F '#{pane_current_path}' | grep -q 'app-wt[0-9]'"
 t "pick --gen izlista stolove" bash -c "claude-grid-pick.sh --gen '$P/app' | grep -q 'app-wt'"
 
+echo "== orkestrator, izbornik, izdvajanje =="
+t "tmux.conf: prečaci e/E/? postoje" bash -c "k=\$(tmux list-keys -T prefix); for c in e E '\\?'; do echo \"\$k\" | grep -qE \"prefix +\$c \" || exit 1; done"
+t "orkestrator -d napravi sesiju" env CG_NO_NIGHTWATCH=1 orkestrator -d "$P/app"
+t "orkestrator zapamti @orch_dir i pool" bash -c "[ \"\$(tmux show-options -qv -t orkestrator @orch_dir)\" = '$P/app' ] && [ \"\$(tmux show-options -qv -t orkestrator @grid_pool)\" = app ]"
+OW=$(tmux display-message -t orkestrator -p '#{window_id}')
+"$HOME/.local/bin/claude-grid-add.sh" "$OW"; "$HOME/.local/bin/claude-grid-add.sh" "$OW"; sleep 1
+t "orkestrator lijevo na pola, radnici desno jedan ispod drugog" bash -c "
+  o=\$(tmux list-panes -t '$OW' -F '#{pane_left} #{pane_current_path}' | awk '\$2==\"$P/app\"{print \$1}');
+  [ \"\$o\" = 0 ] && [ \$(tmux list-panes -t '$OW' -F '#{pane_left}' | sort -u | wc -l | tr -d ' ') = 2 ]"
+t "paneli u orkestratoru uzmu svoj stol" bash -c "[ \$(tmux list-panes -t '$OW' -F '#{pane_current_path}' | grep -c 'app-wt[0-9]') = 2 ]"
+t "orkestrator drugi put se samo spoji (ne radi novu sesiju)" bash -c "env CG_NO_NIGHTWATCH=1 orkestrator -d /nepostoji && [ \$(tmux ls | grep -c '^orkestrator') = 1 ]"
+OP=$(tmux list-panes -t "$OW" -F '#{pane_id} #{pane_current_path}' | awk -v r="$P/app" '$2==r{print $1}')
+t "orkestrator se ne izdvaja (prefix+e)" bash -c "claude-grid-solo.sh '$OP' '$OW'; [ \$(tmux list-panes -t '$OW' | wc -l | tr -d ' ') = 3 ]"
+t "izbornik (prefix+?) čita prečace" bash -c "claude-grid-menu.sh --print '$OP' | grep -q 'claude-grid-add.sh'"
+t "CG_DIR: panel u točno zadanoj mapi" bash -c "CG_DIR='$T' claude-grid-add.sh '$WIN'; sleep 1; tmux list-panes -t '$WIN' -F '#{pane_current_path}' | grep -qx '$T'"
+
+echo "== alati =="
+t "sp-gate-slot vrati izlazni kod naredbe" bash -c "sp-gate-slot true && ! sp-gate-slot false"
+t "sp-tidy --dry-run radi" bash -c "cd '$P/app' && sp-tidy --dry-run | grep -q 'wt'"
+t "sp-nightwatch.sh bez ičega za pratiti izađe s 1" bash -c "tmux kill-server; NW_START_WAIT=2 NW_LOG='$T/nw.log' sp-nightwatch.sh; [ \$? = 1 ]"
+
 echo
 if [ "$FAIL" = 0 ]; then echo "SVE PROŠLO ($PASS/$PASS)"; exit 0
 else printf 'PALO %d od %d:%b\n' "$FAIL" "$((PASS + FAIL))" "$FAILS"; exit 1; fi

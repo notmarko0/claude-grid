@@ -1,0 +1,7 @@
+⏺ Running the gate on wt3 before I merge.
+  ⎿  You've hit your session limit · resets 5:40pm (Europe/Zagreb)
+
+╭──────────────────────────────────────────╮
+│ ❯                                        │
+╰──────────────────────────────────────────╯
+  ? for shortcuts

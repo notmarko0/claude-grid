@@ -1,11 +1,16 @@
-# Claude Grid postavke — ovaj fajl se učitava (source) pri svakom otvaranju panela.
+# Claude Grid postavke: ovaj fajl se učitava (source) pri svakom otvaranju panela.
 # Lokacija: ~/.config/claudegrid/config
 
 # Putanja do claude naredbe (prazno = nađi automatski u PATH-u).
 # CLAUDE_BIN="$HOME/.local/bin/claude"
 
-# Dodatne zastavice za svaki panel.
-# Prazno (default) = Claude pita dozvolu prije naredbi i izmjena fajlova (sigurnije).
-# "--dangerously-skip-permissions" = ne pita ništa (brže, tako radi autor grida),
-#   ali Claude tada smije sve bez pitanja — uključi samo ako znaš što to znači.
+# Dodatne zastavice za svaki Claude panel i za orkestratora.
+# Prazno (default) = Claude pita dozvolu prije naredbi i izmjena fajlova (najsigurnije).
+# "--permission-mode auto" = Claude sam radi uobičajene stvari, a pita za rizične.
+#   Tako radi autor grida. Ako Claude javi da auto način nije dostupan, ostavi prazno.
+# "--dangerously-skip-permissions" = ne pita ništa i ne provjerava ništa. Ne preporučuje se.
 CLAUDE_GRID_FLAGS=""
+
+# Mapa u kojoj naredba `orkestrator` (bez argumenta) otvara glavnu sesiju.
+# Prazno = trenutna mapa.
+# ORCH_DIR="$HOME/projekti/moj-repo"

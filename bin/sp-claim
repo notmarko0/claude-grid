@@ -36,6 +36,7 @@ n=$(sp_wt_index "$path" "$LABEL")
 git -C "$path" fetch origin --quiet 2>/dev/null || true
 integ_ref=$(sp_integ_ref "$LABEL")
 git -C "$path" checkout -B "scratch/wt$n" "$integ_ref" >/dev/null 2>&1 || true
+sp_clone_deps "$(sp_pool_get "$LABEL" repo)" "$path" >/dev/null 2>&1 || true   # biblioteke kao klon (bez trošenja mjesta)
 sp_regen_mirror "$LABEL"
 [ -n "$SLUG" ] && ( cd "$path" && "$HOME/.local/bin/sp-name" "$SLUG" >/dev/null ) || true
 echo "$path"

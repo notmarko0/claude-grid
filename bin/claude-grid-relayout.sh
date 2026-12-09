@@ -16,6 +16,27 @@ while IFS= read -r _p; do ids+=("$_p"); done \
 	< <(tmux list-panes -t "$WIN" -F '#{pane_left} #{pane_top} #{pane_id}' | sort -n -k1 -k2 | awk '{print $3}')
 N=${#ids[@]}
 
+# Prozor u kojem sjedi ORKESTRATOR (sesija "orkestrator", panel u mapi koju je naredba
+# `orkestrator` zapisala u @orch_dir): orkestrator lijevo na pola širine, radnici desno
+# jedan ispod drugog, da ih vidiš uz njega. Isto za panel označen s @glavni=1.
+ORCH_SESSION="${ORCH_SESSION:-orkestrator}"
+lead=""
+if [ "$N" -gt 1 ]; then
+	ses=$(tmux display-message -t "$WIN" -p '#{session_name}')
+	if [ "$ses" = "$ORCH_SESSION" ]; then
+		odir=$(tmux show-options -qv -t "$ses" @orch_dir 2>/dev/null)
+		[ -n "$odir" ] && lead=$(tmux list-panes -t "$WIN" -F '#{pane_id}|#{pane_current_path}' | awk -F'|' -v r="$odir" '$2==r{print $1; exit}')
+	fi
+	[ -z "$lead" ] && lead=$(tmux list-panes -t "$WIN" -F '#{pane_id} #{@glavni}' | awk '$2=="1"{print $1; exit}')
+fi
+if [ -n "$lead" ]; then
+	first=$(tmux list-panes -t "$WIN" -F '#{pane_index} #{pane_id}' | sort -n | head -1 | awk '{print $2}')
+	[ "$first" != "$lead" ] && tmux swap-pane -d -s "$lead" -t "$first" >/dev/null 2>&1
+	tmux set-option -w -t "$WIN" main-pane-width 50% >/dev/null 2>&1
+	tmux select-layout -t "$WIN" main-vertical >/dev/null 2>&1
+	exit 0
+fi
+
 # 1-4 panela -> sve u jedan red
 if [ "$N" -le 4 ]; then
 	tmux select-layout -t "$WIN" even-horizontal >/dev/null 2>&1
