@@ -14,11 +14,12 @@ Radi na **Windowsu (kroz WSL)**, Linuxu i Macu.
 
 - **1-16 panela**, u svakom radi `claude`. Redovi imaju najviše 4 panela, višak ide u novi red.
 - **Prečaci** (prvo `Ctrl-b`, pusti, pa tipka):
-  - `n`: novi Claude panel
+  - `n`: novi panel; izbornik pita koji AI (Claude Code, Gemini preko `agy` ili Codex)
   - `x`: ugasi panel (pita y/n) i presloži ostale
-  - `j`: dovuci žive Claude sesije iz drugih prozora u ovaj (s pregledom uživo)
+  - `j`: dovuci žive Claude sesije iz drugih prozora u ovaj (popis po imenima sesija)
   - `o`: novi panel na određenom stolu (vidi pool ispod)
-  - `e` / `E`: izdvoji panel (ili cijeli prozor) u zaseban prozor terminala; natrag s `j`
+  - `e`: izdvoji ovaj panel u zaseban prozor terminala; natrag s `j`
+  - `E`: označi više sesija (TAB) i izdvoji ih zajedno u novi prozor
   - `?`: izbornik svih naredbi, na hrvatskom (klik ili slovo)
   - `b`: pokaži ili sakrij statusnu traku
 - **Miš radi:** klik bira panel, kotačić scrolla, povlačenjem ruba mijenjaš veličinu.

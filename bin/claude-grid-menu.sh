@@ -30,12 +30,12 @@ item() {  # <natpis> <tipka>
 info() { M+=("-$1" "" ""); }   # prigušen redak s uputom, ne bira se
 sep()  { M+=(""); }            # crta
 
-item "Novi Claude panel"                n
+item "Novi panel (Claude/Gemini/Codex)"  n
 item "Novi panel na odabranom stolu"    o
 item "Ugasi ovaj panel"                 x
 sep
 item "Izdvoji panel u novi prozor"      e
-item "Izdvoji cijeli prozor"            E
+item "Izdvoji odabrane u novi prozor"   E
 item "Vrati izdvojeno u ovaj grid"      j
 sep
 item "Povećaj / vrati ovaj panel"       z

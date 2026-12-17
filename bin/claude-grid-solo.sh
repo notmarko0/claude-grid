@@ -1,7 +1,8 @@
 #!/bin/bash
 # claude-grid-solo.sh [--window] [PANE_ID] [WINDOW_ID]
-# Izdvoji panel (prefix + e) ili CIJELI tmux prozor sa svim panelima (prefix + E,
-# --window) u ZASEBNU tmux sesiju i otvori je u NOVOM prozoru terminala — samostalno,
+# claude-grid-solo.sh --panes "%1 %5 %7"      (prefix + E: odabrani paneli ZAJEDNO u novi prozor)
+# Izdvoji panel (prefix + e), odabrane panele ili CIJELI tmux prozor sa svim panelima
+# (--window) u ZASEBNU tmux sesiju i otvori je u NOVOM prozoru terminala — samostalno,
 # neovisno o ostalima. Mac: Ghostty ili Terminal; WSL: Windows Terminal; inače poruka
 # s naredbom `tmux attach -t <ime>` za ručno otvaranje.
 #   panel:  preostali paneli se preslože natrag u grid.
@@ -16,6 +17,12 @@ export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 MODE=pane
 [ "${1:-}" = "--window" ] && { MODE=window; shift; }
+if [ "${1:-}" = "--panes" ]; then
+	MODE=panes
+	read -r -a PICKED <<< "${2:-}"
+	[ "${#PICKED[@]}" -eq 0 ] && exit 0
+	set -- "${PICKED[0]}"
+fi
 
 PANE="${1:-}"; WIN="${2:-}"
 case "$PANE" in ''|*'#'*|*'{'*) PANE=$(tmux display-message -p '#{pane_id}') ;; esac
@@ -44,6 +51,13 @@ if [ "$MODE" = window ]; then
 		is_orch_pane "$p" && { msg "$ORCH_MSG"; exit 0; }
 	done
 	NAME="solo-w${WIN#@}"
+elif [ "$MODE" = panes ]; then
+	for p in "${PICKED[@]}"; do
+		is_orch_pane "$p" && { msg "$ORCH_MSG"; exit 0; }
+	done
+	# Prozori iz kojih paneli odlaze -> poslije ih presloži u grid.
+	SRC_WINS=$(for p in "${PICKED[@]}"; do tmux display-message -p -t "$p" '#{window_id}'; done | sort -u)
+	NAME="solo-${PANE#%}"
 else
 	if [ "$NPANES" -le 1 ] && [ "$NWINS" -le 1 ]; then msg "panel je već samostalan"; exit 0; fi
 	is_orch_pane "$PANE" && { msg "$ORCH_MSG"; exit 0; }
@@ -73,6 +87,21 @@ if [ "$MODE" = window ]; then
 	fi
 	tmux kill-window -t "$TMPW"
 	tmux move-window -r -t "$NEWS" 2>/dev/null   # prenumeriraj -> prozor 0
+elif [ "$MODE" = panes ]; then
+	# Prvi odabrani zamijeni privremeni panel, ostali se dodaju uz njega.
+	TMP=$(tmux list-panes -t "$TMPW" -F '#{pane_id}' | head -n1)
+	if ! tmux join-pane -d -s "$PANE" -t "$TMP" 2>/dev/null; then
+		tmux kill-session -t "$NEWS" 2>/dev/null
+		msg "izdvajanje nije uspjelo — paneli su ostali gdje su bili"
+		exit 1
+	fi
+	tmux kill-pane -t "$TMP"
+	moved=1
+	for p in "${PICKED[@]:1}"; do
+		tmux join-pane -h -d -s "$p" -t "$TMPW" 2>/dev/null && moved=$((moved + 1))
+	done
+	"$HOME/.local/bin/claude-grid-relayout.sh" "$TMPW"
+	[ "$moved" -lt "${#PICKED[@]}" ] && msg "izdvojeno $moved od ${#PICKED[@]} (neki panel je u međuvremenu nestao)"
 else
 	# Panel uđe u privremeni prozor, privremeni panel se ugasi.
 	TMP=$(tmux list-panes -t "$TMPW" -F '#{pane_id}' | head -n1)
@@ -99,6 +128,12 @@ tmux set-option -t "$NEWS" mouse on
 # Panel-mod: preostali paneli natrag u grid (ako prozor još postoji).
 if [ "$MODE" = pane ] && tmux list-panes -t "$WIN" >/dev/null 2>&1; then
 	"$HOME/.local/bin/claude-grid-relayout.sh" "$WIN"
+fi
+# Panes-mod: svaki prozor iz kojeg su paneli otišli (ako još postoji) natrag u grid.
+if [ "$MODE" = panes ]; then
+	for w in $SRC_WINS; do
+		tmux list-panes -t "$w" >/dev/null 2>&1 && "$HOME/.local/bin/claude-grid-relayout.sh" "$w"
+	done
 fi
 
 # Novi prozor terminala spojen na izdvojenu sesiju.

@@ -99,8 +99,8 @@ Pokaži mu `docs/SESSION-POOL.md`.
 ## Korak 8: pokaži kako se koristi
 
 - Windows Terminal -> `˅` -> **Claude Grid** (ili `claude-grid` u Ubuntuu)
-- Prečaci: `Ctrl-b` pa `n` (novi), `x` (ugasi), `j` (spoji), `o` (stol), `e`/`E` (izdvoji
-  panel ili prozor), `b` (status traka). `Ctrl-b ?` otvara izbornik svih naredbi.
+- Prečaci: `Ctrl-b` pa `n` (novi: Claude, Gemini ili Codex), `x` (ugasi), `j` (spoji),
+  `o` (stol), `e` (izdvoji panel), `E` (izdvoji više odabranih), `b` (status traka). `Ctrl-b ?` otvara izbornik svih naredbi.
 - Vraćanje razgovora: u istoj mapi `claude --resume`
 - Nadogradnja: `cd ~/claude-grid && git pull && ./install.sh`
 

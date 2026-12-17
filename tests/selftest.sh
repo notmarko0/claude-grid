@@ -96,7 +96,17 @@ t "paneli u orkestratoru uzmu svoj stol" bash -c "[ \$(tmux list-panes -t '$OW' 
 t "orkestrator drugi put se samo spoji (ne radi novu sesiju)" bash -c "env CG_NO_NIGHTWATCH=1 orkestrator -d /nepostoji && [ \$(tmux ls | grep -c '^orkestrator') = 1 ]"
 OP=$(tmux list-panes -t "$OW" -F '#{pane_id} #{pane_current_path}' | awk -v r="$P/app" '$2==r{print $1}')
 t "orkestrator se ne izdvaja (prefix+e)" bash -c "claude-grid-solo.sh '$OP' '$OW'; [ \$(tmux list-panes -t '$OW' | wc -l | tr -d ' ') = 3 ]"
-t "izbornik (prefix+?) čita prečace" bash -c "claude-grid-menu.sh --print '$OP' | grep -q 'claude-grid-add.sh'"
+t "izbornik (prefix+?) čita prečace" bash -c "claude-grid-menu.sh --print '$OP' | grep -q 'claude-grid-ai.sh'"
+# lažni "open" i sl.: izdvajanje u testu ne smije otvoriti pravi prozor terminala
+for c in open osascript wt.exe; do printf '#!/bin/sh\nexit 0\n' >"$HOME/.local/bin/$c"; chmod +x "$HOME/.local/bin/$c"; done
+t "popis za birač: broj redaka = broj ispisanih" bash -c "[ \$(claude-grid-label.sh --count --all '$WIN') = \$(claude-grid-label.sh --all '$WIN' | wc -l | tr -d ' ') ]"
+t "popis za birač ne nudi orkestratora" bash -c "! claude-grid-label.sh --all '$WIN' | cut -f1 | grep -qx '$OP'"
+tmux new-session -d -s cgi -x 200 -y 60 -c "$P/app" "sleep 600"
+IW=$(tmux display-message -t cgi -p '#{window_id}'); tmux set-option -t cgi @grid_dir "$P/app"
+for i in 1 2 3; do "$HOME/.local/bin/claude-grid-add.sh" "$IW"; done
+PICK=$(tmux list-panes -t "$IW" -F '#{pane_id}' | tail -2 | tr '\n' ' ')
+t "prefix+E (--panes) izdvoji 2 odabrana panela zajedno" bash -c "claude-grid-solo.sh --panes '$PICK'; S=\$(tmux display-message -p -t '${PICK%% *}' '#{session_name}'); case \$S in solo-*) ;; *) exit 1 ;; esac; [ \$(tmux list-panes -t \"=\$S:\" | wc -l | tr -d ' ') = 2 ] && [ \$(tmux list-panes -t '$IW' | wc -l | tr -d ' ') = 2 ]"
+t "izgled birača radi s instaliranim fzf-om" bash -c ". claude-grid-fzf-style.sh; grid_fzf_style Naslov upute; echo x | fzf \"\${GRID_FZF[@]}\" --filter=x | grep -qx x"
 t "CG_DIR: panel u točno zadanoj mapi" bash -c "CG_DIR='$T' claude-grid-add.sh '$WIN'; sleep 1; tmux list-panes -t '$WIN' -F '#{pane_current_path}' | grep -qx '$T'"
 
 echo "== alati =="

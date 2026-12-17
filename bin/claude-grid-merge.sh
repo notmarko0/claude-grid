@@ -3,11 +3,11 @@
 #
 # Spaja (join) žive Claude panele iz DRUGIH tmux sesija/prozora u trenutni
 # (ciljani) prozor, BEZ gašenja/restartanja (kontekst ostaje). Bira se fzf-om
-# uz pregled uživo (zadnji ekran svake sesije) i raspored se posloži u grid.
+# po imenu Claude sesije i raspored se posloži u grid.
 #
 # Poziva se:
 #   1) Direktno u panelu:        claude-grid-merge.sh
-#   2) Iz tmux hotkeya (prefix+j): display-popup -E "claude-grid-merge.sh"
+#   2) Iz tmux hotkeya (prefix+j): claude-grid-popup.sh merge
 #
 # Pomoćni načini:
 #   claude-grid-merge.sh --gen <SESSION_ID>   # ispiši kandidate (pid<TAB>label), za fzf reload
@@ -17,14 +17,10 @@ export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 TAB=$'\t'
 
 # --- enumeracija kandidata: svi paneli koji NISU u ciljanoj sesiji ---
-# Izlaz: pane_id <TAB> "[session]  <cwd-folder>  ·  <command>"
+# Izlaz: pane_id <TAB> natpis (ime Claude sesije + gdje je). Orkestrator se ne nudi.
+# Natpise slaže claude-grid-label.sh (isti popis koristi i prefix + E).
 gen_candidates() {
-	local tgt="$1"
-	tmux list-panes -a -F "#{pane_id}${TAB}#{session_id}${TAB}#{session_name}${TAB}#{pane_current_path}${TAB}#{pane_current_command}" \
-		| awk -F"$TAB" -v tgt="$tgt" 'BEGIN{OFS="\t"} $2!=tgt {
-			n=split($4,a,"/"); cwd=a[n]; if(cwd=="")cwd=$4;
-			print $1, "["$3"]  " cwd "  \xc2\xb7  " $5
-		}'
+	"$HOME/.local/bin/claude-grid-label.sh" --other "$1"
 }
 
 # --- skriveni način za fzf reload ---
@@ -59,39 +55,34 @@ if [ "$LIST_ONLY" -eq 1 ]; then
 	exit 0
 fi
 
-# --- fzf picker s pregledom uživo ---
+# --- fzf birač ---
 if ! command -v fzf >/dev/null 2>&1; then
 	echo "fzf nije pronađen u PATH-u. Instaliraj ga (Ubuntu/WSL: sudo apt install fzf · Mac: brew install fzf) ili koristi stari način."
 	echo "(Enter za izlaz)"; read -r _; exit 1
 fi
 
 SELF="$HOME/.local/bin/claude-grid-merge.sh"
-sel=$(gen_candidates "$TARGET_SES" | fzf \
+. "$HOME/.local/bin/claude-grid-fzf-style.sh"
+grid_fzf_style "Spoji u ovaj prozor" "TAB označi više · Enter spoji · Ctrl-X ugasi · Esc"
+sel=$(gen_candidates "$TARGET_SES" | fzf "${GRID_FZF[@]}" \
 	--multi --ansi \
 	--delimiter="$TAB" --with-nth=2.. \
-	--prompt='spoji> ' \
-	--header=$'TAB = označi više • Enter = spoji • Ctrl-X = ugasi taj panel • Esc = odustani' \
-	--preview="tmux capture-pane -pe -t {1}" \
-	--preview-window='right,60%,wrap' \
 	--bind="ctrl-x:execute-silent(tmux kill-pane -t {1})+reload($SELF --gen $TARGET_SES)")
 
-[ -z "$sel" ] && { echo "Odustao."; exit 0; }
+[ -z "$sel" ] && exit 0
 
 # --- spoji odabrane panele u ciljani prozor ---
 cnt=0
 while IFS="$TAB" read -r pid label; do
 	[ -z "$pid" ] && continue
 	if tmux join-pane -h -d -s "$pid" -t "$TARGET_WIN" 2>/dev/null; then
-		echo "Spojeno: $label"
 		cnt=$((cnt + 1))
 	else
-		echo "Neuspjelo (možda već premješteno): $label"
+		:  # već premješten ili ugašen
 	fi
 done <<< "$sel"
 
 # --- presloži ciljani prozor u ClaudeGrid raspored ---
 "$HOME/.local/bin/claude-grid-relayout.sh" "$TARGET_WIN"
 
-TOTAL=$(tmux list-panes -t "$TARGET_WIN" | wc -l | tr -d ' ')
-echo "Gotovo. Spojeno $cnt; prozor sada ima $TOTAL panela."
-sleep 0.4
+tmux display-message -d 2000 "spojeno: $cnt"
